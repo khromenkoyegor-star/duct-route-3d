@@ -136,6 +136,71 @@ test.describe('Етап 6: меню «Файл»', () => {
     expect(s.ruler.points).toHaveLength(0);
   });
 
+  test('клавіатура не закриває поле й кнопки вікна назви; закрилась — вікно знову по центру', async ({ page }, testInfo) => {
+    await openRoom(page);
+    await page.evaluate((set) => window.__trasa!.app!.loadRoutes(set), ROUTES);
+    // Підміна visualViewport: так iOS повідомляє, що знизу виїхала клавіатура (видима частина менша).
+    await page.evaluate(() => {
+      const fake = Object.assign(new EventTarget(), { offsetTop: 0, offsetLeft: 0, scale: 1, width: innerWidth, height: innerHeight });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: fake });
+      (window as unknown as { __vv: typeof fake }).__vv = fake;
+    });
+    const vp = page.viewportSize()!;
+    // Клавіатура: iPhone горизонтально лишає ≈ третину екрана, вертикально й на iPad — ≈ половину.
+    const keyboard = Math.round(vp.height * (vp.height < 500 ? 0.66 : 0.5));
+    const visible = vp.height - keyboard;
+    await page.getByTestId('open-scan').click();
+    await page.getByTestId('menu-save').click();
+    await expect(page.getByTestId('prompt')).toBeVisible();
+    await page.evaluate((h) => {
+      const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
+      vv.height = h;
+      vv.dispatchEvent(new Event('resize'));
+    }, visible);
+    await frames(page, 2);
+    for (const id of ['prompt-input', 'prompt-cancel', 'prompt-ok']) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b.y, id).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(visible);
+      expect(b.height, id).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({ path: `test-results/screenshots/stage6-${testInfo.project.name.replace(/\s+/g, '-')}-prompt-keyboard.png` });
+    // Клавіатуру сховали — вікно знову по центру екрана, з поясненням.
+    await page.evaluate((h) => {
+      const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
+      vv.height = h;
+      vv.dispatchEvent(new Event('resize'));
+    }, vp.height);
+    const card = (await page.getByTestId('prompt').locator('.card').boundingBox())!;
+    expect(Math.abs(card.y + card.height / 2 - vp.height / 2)).toBeLessThan(40);
+    await expect(page.getByTestId('prompt').locator('.card-text')).toBeVisible();
+  });
+
+  test('Esc на клавіатурі iPad: закриває меню, вікно назви й питання («Скасувати»); кнопка «Файл» підсвічена лише з відкритим меню', async ({ page }) => {
+    await openRoom(page);
+    await page.evaluate((set) => window.__trasa!.app!.loadRoutes(set), ROUTES);
+    const file = page.getByTestId('open-scan');
+    await file.click();
+    await expect(file).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu')).toBeHidden();
+    await expect(file).toHaveAttribute('aria-expanded', 'false');
+    await file.click();
+    await page.getByTestId('menu-save').click();
+    await expect(page.getByTestId('prompt')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('prompt')).toBeHidden();
+    await file.click();
+    await page.getByTestId('menu-open').click();
+    await expect(page.getByTestId('choice')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('choice')).toBeHidden();
+    // Нічого не відкрилось і не змінилось.
+    const s = await state(page);
+    expect(s.routes.set.routes).toHaveLength(2);
+    expect(s.scanName).toBe('room-4000x2700x3000.zip');
+  });
+
   test('«Відкрити скан або проєкт» без трас — одразу «Файли»', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('open-scan').click();
@@ -388,7 +453,7 @@ test.describe('Етап 6: чернетка в браузері', () => {
     await page.getByTestId('file-input').setInputFiles(ROOM_ZIP);
     await page.waitForFunction(() => window.__trasa?.app?.state.status === 'ready');
     await expect(page.getByTestId('choice')).toBeVisible();
-    await expect(page.getByTestId('choice-text')).toContainText(/^2 траси · \d\d\.\d\d о \d\d:\d\d$/);
+    await expect(page.getByTestId('choice-text')).toContainText(/^2\sтраси · \d\d\.\d\d о \d\d:\d\d\. Якщо почати заново, ці траси зникнуть/);
     await page.getByTestId('choice-restore').click();
     expectSameRoutes((await state(page)).routes.set);
   });

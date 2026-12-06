@@ -184,6 +184,8 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
   const drafts = createDrafts(browserStorage());
   /** Проєкт, відкритий до скану: застосуємо, щойно відкриють скан. */
   let pendingProject: ProjectData | null = null;
+  /** Проєкт відкрито окремо, раніше за скан (а не разом зі сканом) — так і кажемо в попередженні. */
+  let pendingEarlier = false;
   /** Поки відкривається скан (траси тимчасово порожні) — чернетку не пишемо. */
   let draftsPaused = false;
   let draftTimer = 0;
@@ -497,21 +499,20 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
       state.scanName = loaded.name;
       state.scanInfo = info;
       state.status = 'ready';
-      // Скан завеликий для пристрою — одне віконце одразу після відкриття.
-      if (info.risks.length > 0) alert.show('Увага', info.risks.join('\n'));
       toolbar.setScanLoaded(true);
       // Траси нового скану: проєкт, вибраний разом зі сканом чи раніше, — або чернетка з минулого разу.
       lastDraftSet = route.state.set;
       draftsPaused = false;
       const opened = currentScan()!;
-      if (pendingProject) {
-        const project = pendingProject;
-        pendingProject = null;
-        state.project.pending = null;
-        openPendingProject(project, opened);
-      } else {
-        offerDraft(opened);
-      }
+      const project = pendingProject;
+      const earlier = pendingEarlier;
+      pendingProject = null;
+      pendingEarlier = false;
+      state.project.pending = null;
+      const next = () => (project ? openPendingProject(project, opened, earlier) : offerDraft(opened));
+      // Скан завеликий для пристрою — спершу це віконце, а питання про траси — після «Зрозуміло» (по черзі).
+      if (info.risks.length > 0) alert.show('Увага', info.risks.join('\n'), next);
+      else next();
     } catch (error) {
       console.error(error);
       // Що б не сталося — стан не лишається «відкривається»: є скан — готово, немає — порожньо.
@@ -590,32 +591,37 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
     const draft = drafts.get(opened);
     if (!draft) return;
     const count = formatRouteCount(draft.project.set.routes.length);
-    choice.show('Повернути траси з минулого разу?', `${count} · ${formatWhen(draft.savedAt)}`, [
-      { label: 'Почати заново', role: 'cancel', testid: 'choice-fresh' },
-      { label: 'Повернути', testid: 'choice-restore', onSelect: () => applyProject(draft.project) },
-    ]);
+    choice.show(
+      'Повернути траси з минулого разу?',
+      `${count} · ${formatWhen(draft.savedAt)}. Якщо почати заново, ці траси зникнуть, щойно намалюєте нову.`,
+      [
+        { label: 'Почати заново', role: 'cancel', testid: 'choice-fresh' },
+        { label: 'Повернути', testid: 'choice-restore', onSelect: () => applyProject(draft.project) },
+      ],
+    );
   }
 
   /**
    * Проєкт чекав на свій скан, і скан відкрито. Є ще й незбережена чернетка цього скану — питаємо, що
    * відкрити (щоб проєкт мовчки не затер чернетку). Проєкт для іншого скану: «Скасувати» — пропонуємо чернетку.
    */
-  function openPendingProject(project: ProjectData, opened: ScanFingerprint): void {
+  function openPendingProject(project: ProjectData, opened: ScanFingerprint, earlier: boolean): void {
     const draft = drafts.get(opened);
     const forThisScan = !project.scan || sameScan(project.scan, opened);
     if (draft && forThisScan) {
       const count = formatRouteCount(draft.project.set.routes.length);
       choice.show(
         'Що відкрити?',
-        `Для цього скану є ще й чернетка з минулого разу: ${count} · ${formatWhen(draft.savedAt)}. Відкрити проєкт «${project.name}» замість неї?`,
+        `Для цього скану є чернетка з минулого разу (${count} · ${formatWhen(draft.savedAt)}) і проєкт «${project.name}». ` +
+          'Якщо вибрати проєкт, чернетку буде замінено.',
         [
-          { label: 'Чернетку', testid: 'choice-draft', onSelect: () => applyProject(draft.project) },
+          { label: 'Чернетку', role: 'plain', testid: 'choice-draft', onSelect: () => applyProject(draft.project) },
           { label: 'Проєкт', testid: 'choice-project', onSelect: () => applyProject(project) },
         ],
       );
       return;
     }
-    confirmProjectForScan(project, opened, () => offerDraft(opened));
+    confirmProjectForScan(project, opened, () => offerDraft(opened), earlier);
   }
 
   /** Показати проєкт: траси, повітропроводи, вигляд камери, режим показу. */
@@ -688,6 +694,7 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
       // Скан і проєкт разом: проєкт застосуємо, щойно скан відкриється.
       if (project) {
         pendingProject = project;
+        pendingEarlier = false;
         state.project.pending = project.name;
       }
       await openFiles(scanFiles);
@@ -704,11 +711,13 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
       return;
     }
     pendingProject = project;
+    pendingEarlier = true;
     state.project.pending = project.name;
     const scanName = project.scan?.name ? `«${project.scan.name}»` : 'цього проєкту';
+    // Назва проєкту — у тексті, а не в заголовку: довга назва в жирному заголовку займає пів екрана iPhone.
     choice.show(
-      `Проєкт «${project.name}»`,
-      `${formatRouteCount(project.set.routes.length)}. Відкрийте скан ${scanName} — траси з'являться на ньому.`,
+      'Потрібен скан проєкту',
+      `Проєкт «${project.name}» (${formatRouteCount(project.set.routes.length)}). Відкрийте скан ${scanName} — траси з'являться на ньому.`,
       [
         { label: 'Пізніше', role: 'cancel', testid: 'choice-later' },
         { label: 'Відкрити скан', testid: 'choice-open-scan', onSelect: () => input.click() },
@@ -718,13 +727,14 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
 
   /**
    * Скан відкрито: проєкт для іншого скану — попередження («Скасувати» → onCancel); на екрані вже є
-   * траси — питання.
+   * траси — питання. earlier — проєкт відкрили раніше за скан (нагадуємо, звідки він).
    */
-  function confirmProjectForScan(project: ProjectData, opened: ScanFingerprint, onCancel?: () => void): void {
+  function confirmProjectForScan(project: ProjectData, opened: ScanFingerprint, onCancel?: () => void, earlier = false): void {
     if (project.scan && !sameScan(project.scan, opened)) {
+      const which = earlier ? `Проєкт «${project.name}», відкритий раніше,` : `«${project.name}»`;
       choice.show(
         'Проєкт для іншого скану',
-        `«${project.name}» зроблено для скану «${project.scan.name}». Траси можуть не збігатися зі стінами. Показати все одно?`,
+        `${which} зроблено для скану «${project.scan.name}». Траси можуть не збігатися зі стінами. Показати все одно?`,
         [
           { label: 'Скасувати', role: 'cancel', testid: 'choice-cancel', onSelect: () => onCancel?.() },
           { label: 'Показати', testid: 'choice-show', onSelect: () => replaceRoutesWith(project) },
@@ -744,7 +754,8 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
     }
     choice.show(
       'Замінити траси?',
-      `Траси на екрані замінять трасами з проєкту «${project.name}» (${formatRouteCount(project.set.routes.length)}).`,
+      `Траси на екрані замінять трасами з проєкту «${project.name}» (${formatRouteCount(project.set.routes.length)}). ` +
+        'Поточні траси зникнуть — якщо вони потрібні, спершу збережіть проєкт.',
       [
         { label: 'Скасувати', role: 'cancel', testid: 'choice-cancel' },
         { label: 'Замінити', role: 'destructive', testid: 'choice-replace', onSelect: () => applyProject(project) },
@@ -765,7 +776,7 @@ export function createApp(root: HTMLElement, viewer: Viewer): App {
             askProjectName();
           },
         },
-        { label: 'Без неї', testid: 'choice-without', onSelect: askProjectName },
+        { label: 'Зберегти без неї', role: 'plain', testid: 'choice-without', onSelect: askProjectName },
         { label: 'Скасувати', role: 'cancel', testid: 'choice-cancel' },
       ]);
       return;

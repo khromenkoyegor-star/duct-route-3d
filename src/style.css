@@ -1436,7 +1436,8 @@ body {
   border-left: 0.5px solid var(--panel-border);
 }
 
-.card-button--cancel {
+.card-button--cancel,
+.card-button--plain {
   font-weight: 400;
 }
 
@@ -2618,7 +2619,8 @@ html.page-zoomed #app * {
   max-width: calc(100% - 16px);
   padding: 4px 0;
   border-radius: 14px;
-  background: var(--solid-panel-bg);
+  /* Майже непрозоре: крізь пункти не просвічують кнопки панелі під меню. */
+  background: var(--menu-bg);
   border: 0.5px solid var(--panel-border);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.22);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -2648,13 +2650,23 @@ html.page-zoomed #app * {
   background: var(--fill);
 }
 
+/* Курсор iPad над пунктом — підсвічування, як у меню iPadOS (лише де є наведення). */
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--fill);
+  }
+}
+
 .menu-item:focus-visible {
   outline: 3px solid var(--tint);
   outline-offset: -3px;
 }
 
-/* Поле назви проєкту: 17 px — інакше Safari на iPhone збільшить сторінку при дотику. */
+/* Поле назви проєкту: 17 px — інакше Safari на iPhone збільшить сторінку при дотику.
+   Виділення тексту дозволено (сторінка його забороняє) — інакше в Safari не працюють лупа й курсор. */
 .card-input {
+  -webkit-user-select: text;
+  user-select: text;
   width: 100%;
   min-height: 44px;
   margin-top: 12px;
@@ -2675,4 +2687,44 @@ html.page-zoomed #app * {
 .card-button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+:root {
+  --menu-bg: rgba(255, 255, 255, 0.98);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --menu-bg: rgba(36, 36, 38, 0.98);
+  }
+}
+
+/* Кнопка «Файл», поки її меню відкрите, — підсвічена (як кнопка меню в iPadOS). */
+.tool-button[aria-expanded='true']:not(.tool-button--primary) {
+  background: var(--tint-soft);
+}
+
+/* Над клавіатурою мало місця (iPhone горизонтально): віконце назви компактніше, поле й кнопки — завжди видно. */
+.backdrop--tight .card-text {
+  display: none;
+}
+
+.backdrop--tight .card {
+  padding-top: 12px;
+}
+
+.backdrop--tight .card-input {
+  margin-top: 6px;
+}
+
+.backdrop--tight .card-actions {
+  margin-top: 8px;
+}
+
+.backdrop--tiny .card-title {
+  display: none;
+}
+
+.backdrop--tiny .card-input {
+  margin-top: 0;
 }

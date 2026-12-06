@@ -145,11 +145,15 @@ export function parseProject(text: string): ParsedProject {
   };
 }
 
-/** Назва проєкту за замовчуванням: «Цех 2 · 27.11.2026» (назва скану без розширення й дата). */
+/**
+ * Назва проєкту за замовчуванням: «Цех 2 · 27.11.2026» (назва скану без розширення й дата). Дата вже є
+ * в назві скану (Polycam так називає скани) — вдруге не дописуємо.
+ */
 export function defaultProjectName(scanName: string | null, date: Date): string {
   const base = (scanName ?? '').replace(/\.(zip|glb|gltf)$/i, '').trim();
   const d = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
-  return base ? `${base} · ${d}` : `Проєкт · ${d}`;
+  if (!base) return `Проєкт · ${d}`;
+  return base.includes(d) ? base : `${base} · ${d}`;
 }
 
 /**
@@ -180,7 +184,8 @@ export function formatRouteCount(count: number): string {
   let word = 'трас';
   if (last === 1 && lastTwo !== 11) word = 'траса';
   else if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) word = 'траси';
-  return `${n} ${word}`;
+  // Нерозривний пробіл: «2 траси» не розривається на два рядки.
+  return `${n}\u00a0${word}`;
 }
 
 // ───────────────────────── перевірка частин файлу ─────────────────────────
