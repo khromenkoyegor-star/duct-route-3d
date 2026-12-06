@@ -106,7 +106,8 @@ function formatWhen(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'раніше';
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)} о ${p(d.getHours())}:${p(d.getMinutes())}`;
+  // Нерозривні пробіли: «27.11 о 14:05» не розривається на два рядки.
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}\u00a0о\u00a0${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** iPhone чи iPad: від цього залежать межі «завеликого» скану й розмір текстур. */

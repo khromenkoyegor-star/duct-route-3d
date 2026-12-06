@@ -165,6 +165,18 @@ test.describe('Етап 6: меню «Файл»', () => {
       expect(b.height, id).toBeGreaterThanOrEqual(44);
     }
     await page.screenshot({ path: `test-results/screenshots/stage6-${testInfo.project.name.replace(/\s+/g, '-')}-prompt-keyboard.png` });
+    // Зовсім мало місця (iPhone горизонтально у вкладці Safari, клавіатура з підказками) — кнопки все одно над клавіатурою.
+    await page.evaluate(() => {
+      const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
+      vv.height = 87;
+      vv.dispatchEvent(new Event('resize'));
+    });
+    await frames(page, 2);
+    for (const id of ['prompt-cancel', 'prompt-ok']) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b.y, id).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(87);
+    }
     // Клавіатуру сховали — вікно знову по центру екрана, з поясненням.
     await page.evaluate((h) => {
       const vv = (window as unknown as { __vv: EventTarget & { height: number } }).__vv;
@@ -453,7 +465,7 @@ test.describe('Етап 6: чернетка в браузері', () => {
     await page.getByTestId('file-input').setInputFiles(ROOM_ZIP);
     await page.waitForFunction(() => window.__trasa?.app?.state.status === 'ready');
     await expect(page.getByTestId('choice')).toBeVisible();
-    await expect(page.getByTestId('choice-text')).toContainText(/^2\sтраси · \d\d\.\d\d о \d\d:\d\d\. Якщо почати заново, ці траси зникнуть/);
+    await expect(page.getByTestId('choice-text')).toContainText(/^2\sтраси · \d\d\.\d\d\sо\s\d\d:\d\d\. Якщо почати заново, ці траси зникнуть/);
     await page.getByTestId('choice-restore').click();
     expectSameRoutes((await state(page)).routes.set);
   });

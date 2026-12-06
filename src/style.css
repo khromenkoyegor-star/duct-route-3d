@@ -2650,8 +2650,8 @@ html.page-zoomed #app * {
   background: var(--fill);
 }
 
-/* Курсор iPad над пунктом — підсвічування, як у меню iPadOS (лише де є наведення). */
-@media (hover: hover) {
+/* Курсор iPad над пунктом — підсвічування, як у меню iPadOS (any-hover: iPad з мишкою вважає основним дотик). */
+@media (any-hover: hover) {
   .menu-item:hover {
     background: var(--fill);
   }
@@ -2704,7 +2704,12 @@ html.page-zoomed #app * {
   background: var(--tint-soft);
 }
 
-/* Над клавіатурою мало місця (iPhone горизонтально): віконце назви компактніше, поле й кнопки — завжди видно. */
+/* Над клавіатурою мало місця (iPhone горизонтально): віконце назви компактніше й притиснуте до клавіатури —
+   якщо місця все одно забракне, зріжеться верх картки, а не кнопки. */
+.backdrop--tight {
+  place-items: end center;
+}
+
 .backdrop--tight .card-text {
   display: none;
 }
