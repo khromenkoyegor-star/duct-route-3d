@@ -4,10 +4,10 @@ const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" ` +
   `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
-/** Папка — «Відкрити скан». */
+/** Папка — «Файл» (відкрити скан чи проєкт, зберегти проєкт): проста тека, без стрілки «завантажити». */
 export const ICON_OPEN = svg(
   '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>' +
-    '<path d="M12 11v5M9.5 13.5 12 11l2.5 2.5"/>',
+    '<path d="M3 11h18"/>',
 );
 
 /** Рамка з кутами — «Показати все». */
